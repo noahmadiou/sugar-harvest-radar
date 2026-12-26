@@ -8,3 +8,4 @@ rasterio
 requests
 jupyter
 pytest
+pillow

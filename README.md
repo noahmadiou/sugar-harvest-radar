@@ -1,55 +1,61 @@
 # Trading sugar on Brazil's cane harvest, measured by radar
 
-**Result: the idea did not make money.** From 2020 to 2026 the strategy made 34 trades and lost 21% after costs. None of the 19 variants tested was profitable.
+**The idea did not make money.** From 2020 to 2026 it made 34 trades and lost 21% after costs. None of the 19 variants tested was profitable.
 
-The premise is sound: when the published cane crush beats expectations, sugar falls. The radar estimate is the weak link. It typically misses the published figure by 5.0 million tonnes (Mt), while the analysts it has to beat miss by 1.8 Mt (root mean squared errors).
+![The four steps and how each turned out](figures/overview.png)
 
-![Cumulative return](figures/equity.png)
+The price does react when the cane crush surprises the market. The radar estimate is just not accurate enough to see the surprise coming.
 
-## The idea
+## 1. See the cut
 
-1. Sentinel-1 radar sees through cloud and shows when a cane field has been cut.
-2. Add up the cut area in Brazil's Centre-South and convert it into tonnes crushed.
-3. Compare the estimate with the analyst consensus before UNICA, the industry body, publishes its fortnightly figure.
-4. Go long ICE Sugar No. 11 if the estimate is clearly below consensus, short if it is clearly above. Exit after the report.
+Tall cane is bright in radar images. A cut field turns dark, and the detector marks it in orange. This is one 10 km square in São Paulo state over the 2019 season.
 
-## What we found
+![Animation of fields being cut in one radar square](figures/field_film.gif)
 
-| Question | Answer |
-|---|---|
-| Does radar see the harvest? | Yes, roughly. Its correlation with the official crush is 0.84 in the calibration years and 0.62 afterwards, but only 0.34 once the seasonal pattern is removed. |
-| Does it improve a forecast without radar? | A little. The error falls from 5.7 to 5.4 Mt over 133 reports (p = 0.06). |
-| Does it beat the analysts? | No. They were closer in 84% of 69 reports. |
-| Does the price react to a surprise? | Yes. Each extra Mt lowers sugar by 0.30% on the day (t = -2.9, 74 reports). |
-| Does the strategy make money? | No. The average trade lost 0.68% (95% interval -1.41% to +0.07%). |
+The hard part is that the whole scene also changes, probably when the soil gets wet. The detector has to tell the two apart.
 
-### The price reacts to surprises
+![Radar image before the harvest, after it, and when the whole scene brightens](figures/before_after.png)
 
-![Surprise and price](figures/event_study.png)
+## 2. Add it up
 
-### The analysts are hard to beat
+189 such squares, spread over the cane belt, give an estimate for the whole Centre-South. **2019 is the radar's best season.**
 
-![Forecast errors](figures/rmse.png)
+![Animation of the 2019 harvest spreading over the cane belt](figures/harvest_map.gif)
 
-### The radar signal is noisy
+Other years are much noisier. From 2022 to 2024 half of the squares have no images, because the satellite Sentinel-1B failed.
 
-![Radar and official crush](figures/radar_vs_crush.png)
+![Radar estimate and official crush in every season](figures/radar_vs_crush.png)
 
-Three causes stand out:
+## 3. Beat the analysts
 
-* **Sampling.** We read 189 squares of 10 km, not the whole region. That alone adds an error of about 2.7 Mt.
-* **Satellite gap.** Sentinel-1B failed in December 2021. Half of the squares have no images from 2022 to 2024.
-* **Moisture.** Rain and drying soil change the signal much like a harvest does. The correction removes only part of this.
+This is where the idea breaks. The radar model typically misses the published crush by about 5 million tonnes (Mt), the analysts by 1.8 Mt. Radar improves a forecast made without it only slightly.
+
+![Forecast errors of the models and the analysts](figures/rmse.png)
+
+## 4. Trade the gap
+
+The premise holds: each extra million tonnes lowers sugar by about 0.30% on the day of the report.
+
+![Crush surprise against the sugar return](figures/event_study.png)
+
+But trading on the radar's guess loses more often than it wins. The average trade lost 0.68% (95% interval -1.41% to +0.07%).
+
+![Return of every trade](figures/trades.png)
 
 ## What it would take
 
-If the estimate had independent errors, a trade would earn about 0.3% after costs with an error of 1 Mt and 0.2% with 2 Mt. By 5 Mt almost nothing is left. The radar would therefore need to be about as good as the analysts, and wrong at different times.
+The radar would need to be about as accurate as the analysts, and wrong at different times. With independent errors of 2 Mt, a trade would earn roughly 0.2% after costs. By 5 Mt almost nothing is left.
 
-![Required accuracy](figures/required_accuracy.png)
+![Return per trade by accuracy of the estimate](figures/required_accuracy.png)
 
-The calendar has also changed. In 2026 the reports came late, and from May the Ministry of Agriculture published first, on irregular dates. A live version could no longer rely on a UNICA report every two weeks.
+The calendar has changed too. In 2026 the reports came late, and from May the Ministry of Agriculture published before UNICA, the industry body, on irregular dates.
 
-## Method
+![Days until publication by year](figures/publication_lag.png)
+
+## Details
+
+<details>
+<summary><b>Method and course topics used</b></summary>
 
 * **Point in time.** Every estimate uses only images and reports available on the trading day before publication.
 * **Detector.** A field counts as cut if its signal falls 2 dB below the previous three passes and stays low. The setting was chosen on 2017 and 2018 only.
@@ -65,6 +71,8 @@ The analysis builds on the library of the course [Python for the Financial Econo
 | Risk metrics | Value at risk, expected shortfall, drawdown |
 | Evaluation and attribution | Splitting the loss into right calls, wrong calls and costs |
 | Estimation uncertainty | Bootstrap and permutation tests, deflated Sharpe ratio |
+
+</details>
 
 ## Limits
 
@@ -100,4 +108,4 @@ jupyter notebook
 
 The course library is installed without its dependencies because it pins old versions.
 
-Notebooks 2 to 4 run from the committed data. Notebook 1 plots one raw image series, so it also needs scripts 1 and 2. They download the cane maps (540 MB) and read the radar images over the network.
+Notebooks 2 to 4 run from the committed data. Notebook 1 plots one raw image series, so it also needs scripts 1 and 2. They download the cane maps (540 MB) and read the radar images over the network. Scripts 5 and 6 draw the animations.
