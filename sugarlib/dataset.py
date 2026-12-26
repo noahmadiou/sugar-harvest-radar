@@ -1,0 +1,106 @@
+"""
+Assembles the point-in-time panel: one row per fortnight of the April to November harvest.
+"""
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+PROCESSED = ROOT / "data/processed"
+CANE_MHA = 9.05          # mapped cane area in the Centre-South
+TONNES_PER_HA = 75.0     # typical yield, only sets the scale because the nowcast re-estimates the slope
+
+
+def load_cut_share(drop_db: float = 2.0, correction: str = "land") -> pd.DataFrame:
+
+    """
+    Point-in-time cut share for one detector setting.
+    """
+
+    table = pd.read_csv(PROCESSED / "cut_share.csv", parse_dates=["fortnight_end"])
+
+    return table[(table["drop_db"] == drop_db) & (table["correction"] == correction)].set_index("fortnight_end")
+
+
+def load_prices() -> pd.DataFrame:
+
+    """
+    Daily prices written by ``scripts/4_download_prices.py``.
+    """
+
+    return pd.read_csv(ROOT / "data/raw/prices.csv", parse_dates=["date"], index_col="date")
+
+
+def seasonal_norm(crush: pd.Series, years: int = 3) -> pd.Series:
+
+    """
+    Average crush in the same fortnight of the previous seasons.
+    """
+
+    norm = {}
+    for end in crush.index:
+        same = [end - pd.DateOffset(years=k) for k in range(1, years + 1)]
+        norm[end] = crush.reindex(same).mean()
+
+    return pd.Series(norm)
+
+
+def last_published_anomaly(anomaly: pd.Series, release_date: pd.Series, decision_date: pd.Series) -> pd.Series:
+
+    """
+    Deviation from the seasonal norm in the latest fortnight that was public on the decision date.
+
+    Zero at the start of a season, when nothing has been published yet.
+    """
+
+    out = pd.Series(0.0, index=anomaly.index)
+    for end, decision in decision_date.items():
+        public = anomaly[(release_date < decision) & (anomaly.index < end)
+                         & (anomaly.index > end - pd.Timedelta(days=50))].dropna()
+        if len(public):
+            out[end] = public.iloc[-1]
+
+    return out
+
+
+def build_panel(drop_db: float = 2.0, correction: str = "land") -> pd.DataFrame:
+
+    """
+    Joins official crush, consensus and radar.
+
+    Returns
+    -------
+    pd.DataFrame
+        ``crush`` is the first published figure. ``seasonal`` and ``last_anomaly`` are what is known
+        without radar, ``radar`` is the cut area in Mt. ``decision_date`` is the trading day before the
+        figure becomes public.
+    """
+
+    dates = ["fortnight_end", "release_date", "event_date"]
+    unica = pd.read_csv(PROCESSED / "unica.csv", parse_dates=dates, index_col="fortnight_end")
+    consensus = pd.read_csv(PROCESSED / "consensus.csv", parse_dates=["fortnight_end"], index_col="fortnight_end")
+
+    level = unica["crush_final"].fillna(unica["crush_first"])
+    panel = unica[["publisher", "release_date", "event_date"]].copy()
+    panel["crush"] = unica["crush_first"]
+    panel["seasonal"] = seasonal_norm(level)
+    panel["decision_date"] = panel["event_date"] - pd.offsets.BDay(1)
+    panel = panel.dropna(subset=["event_date"])
+
+    panel["last_anomaly"] = last_published_anomaly(panel["crush"] - panel["seasonal"], panel["release_date"],
+                                                   panel["decision_date"])
+    cut = load_cut_share(drop_db, correction)
+    panel["cut_share"], panel["chips"] = cut["cut_share"], cut["chips"]
+    panel["radar"] = panel["cut_share"] * CANE_MHA * TONNES_PER_HA
+    panel["radar_se"] = cut["cut_share_se"] * CANE_MHA * TONNES_PER_HA
+    panel["consensus"], panel["quality"] = consensus["consensus"], consensus["quality"]
+    panel["surprise"] = panel["crush"] - panel["consensus"]
+    panel["tradable"] = consensus["known_before_entry"].reindex(panel.index).eq(True) & panel["consensus"].notna()
+
+    return panel
+
+
+def root_mean_square(x) -> float:
+    return float(np.sqrt(np.nanmean(np.asarray(x, dtype=float) ** 2)))
