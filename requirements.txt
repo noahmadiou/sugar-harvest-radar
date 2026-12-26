@@ -9,3 +9,5 @@ requests
 jupyter
 pytest
 pillow
+omfiles
+s3fs

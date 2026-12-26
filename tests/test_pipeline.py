@@ -4,8 +4,10 @@ import pytest
 
 from sugarlib.backtest.engine import CostModel, event_window, run_backtest, trading_signal
 from sugarlib.backtest.metrics import bootstrap_mean, deflated_sharpe_ratio, permutation_p_value, summarise_trades
+from sugarlib.dataset import build_rain_table
 from sugarlib.fortnights import fortnight_end, fortnight_ends, fortnight_start, harvest_season
 from sugarlib.models.nowcast import walk_forward_nowcast
+from sugarlib.models.rain import blend_with_consensus, lost_share, rain_nowcast
 from sugarlib.radar.harvest import detect_cuts, fortnight_cut_share, remove_scene_shocks
 
 
@@ -142,3 +144,29 @@ def test_summary_counts():
     events = pd.DataFrame({"event_date": prices.index[[2, 4, 6, 8]], "signal": [1.0, -1.0, 1.0, 0.0]})
     summary = summarise_trades(run_backtest(events, prices), 16)
     assert summary["releases"] == 4 and summary["trades"] == 3
+
+
+def test_wet_fields_dry_out():
+    days = pd.date_range("2020-06-01", periods=6)
+    lost = lost_share(np.array([[0.0], [20.0], [0.0], [0.0], [0.0], [0.0]]), days, np.ones(1))
+    assert lost[0] == 0.0 and lost[1] == pytest.approx(0.8)
+    assert (np.diff(lost[1:]) < 0).all()
+
+
+def test_rain_nowcast_ignores_unpublished_figures():
+    table = build_rain_table()
+    base = rain_nowcast(table, first_year=2023)
+    changed, day = table.copy(), pd.Timestamp("2024-07-31")
+    changed.loc[changed["release_date"] >= table.loc[day, "decision_date"], "crush"] *= 3.0
+    after = rain_nowcast(changed, first_year=2023)
+    assert np.allclose(base.loc[:day, "estimate"].dropna(), after.loc[:day, "estimate"].dropna())
+    assert not np.allclose(base["estimate"].dropna(), after["estimate"].dropna())
+
+    first = blend_with_consensus(table.join(base[["estimate"]]))
+    second = blend_with_consensus(changed.join(base[["estimate"]]))
+    assert np.allclose(first.loc[:day].dropna(), second.loc[:day].dropna())
+
+
+def test_rain_was_known_before_every_decision():
+    table = build_rain_table()
+    assert ((table["decision_date"] - table.index).dt.days >= 7).all()

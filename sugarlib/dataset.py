@@ -7,6 +7,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from sugarlib.fortnights import fortnight_start
+
 ROOT = Path(__file__).resolve().parents[1]
 PROCESSED = ROOT / "data/processed"
 CANE_MHA = 9.05          # mapped cane area in the Centre-South
@@ -100,6 +102,34 @@ def build_panel(drop_db: float = 2.0, correction: str = "land") -> pd.DataFrame:
     panel["tradable"] = consensus["known_before_entry"].reindex(panel.index).eq(True) & panel["consensus"].notna()
 
     return panel
+
+
+def build_rain_table() -> pd.DataFrame:
+
+    """
+    Input of ``rain_nowcast``: one row per fortnight with a published figure since 2014.
+
+    ERA5 is published with a delay of five days. Every decision date is at least seven days after the end
+    of the fortnight, so the rain was known.
+    """
+
+    dates = ["fortnight_end", "release_date", "event_date"]
+    history = pd.read_csv(PROCESSED / "crush_history.csv", parse_dates=["fortnight_end"], index_col="fortnight_end")
+    unica = pd.read_csv(PROCESSED / "unica.csv", parse_dates=dates, index_col="fortnight_end").loc["2017-04-01":]
+    rain = pd.read_csv(PROCESSED / "rain.csv", parse_dates=["date"], index_col="date")
+
+    table = pd.concat([history[["crush"]], unica["crush_first"].dropna().to_frame("crush")])
+    table = table[table.index.month.isin(range(4, 12))]
+    assumed = pd.Series(table.index + pd.Timedelta(days=12), index=table.index)     # only before 2017
+    table["release_date"] = unica["release_date"].reindex(table.index).fillna(assumed)
+    event = unica["event_date"].reindex(table.index).fillna(table["release_date"])
+    table["decision_date"] = event - pd.offsets.BDay(1)
+    table["lost"] = [rain.loc[fortnight_start(e):e, "lost_share"].mean() for e in table.index]
+    panel = build_panel()
+    for column in ("cut_share", "consensus", "quality", "tradable"):
+        table[column] = panel[column].reindex(table.index)
+
+    return table
 
 
 def root_mean_square(x) -> float:

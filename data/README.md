@@ -9,6 +9,8 @@
 | `cut_share.csv` | Point-in-time cut share for every detector setting | `scripts/3_radar_cut_share.py` |
 | `chip_cut_shares.npz` | The same per chip, for the chosen setting | `scripts/3_radar_cut_share.py` |
 | `unica.csv` | Published crush per fortnight, with a link for each row | UNICA and Ministry of Agriculture figures, mostly as reported by [NovaCana](https://www.novacana.com) and [Forbes Brasil](https://forbes.com.br) |
+| `crush_history.csv` | Crush per fortnight 2014 to 2016, with a link for each row | UNICA reports hosted by [NovaCana](https://www.novacana.com) |
+| `rain.csv` | Daily rain over the cane belt and the share of harvest time lost to wet fields | ERA5 (Copernicus Climate Change Service), from the [Open-Meteo archive](https://github.com/open-meteo/open-data) |
 | `consensus.csv` | Analyst consensus per fortnight, with a link for each row | Mostly S&P Global (Platts) surveys, as reported by S&P, NovaCana, Forbes Brasil and other media |
 
 The radar images are Copernicus Sentinel-1 data, processed by Catalyst and hosted on the [Microsoft Planetary Computer](https://planetarycomputer.microsoft.com/dataset/sentinel-1-rtc). Prices come from Yahoo Finance (`SB=F`) and are not redistributed here.
@@ -27,3 +29,8 @@ The surveys have no free archive. The table was collected by hand and by search 
 
 * `quality` is `high` if the number was read in the linked article or a second report, `medium` if it comes from a search engine's summary of the linked page, and `low` if it was derived, rests on one weak source, or its fortnight or timing is uncertain.
 * `known_before_entry` is false if the survey appeared on the day of the report, which is too late to trade at the previous close.
+
+## rain.csv and crush_history.csv
+
+* ERA5 rainfall is a weather model's reconstruction, not gauge data. It is published about five days late, and every trade is decided at least seven days after the fortnight ends. The archive holds the final version, which can differ slightly from the first one.
+* The 2014 to 2016 figures are revised ones, and their publication date is assumed to be 12 days after the fortnight. They only train the model.

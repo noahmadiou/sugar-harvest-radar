@@ -27,7 +27,18 @@ def run_strategy(panel: pd.DataFrame, prices: pd.DataFrame, model: str = MAIN_MO
     """
 
     forecast = walk_forward_nowcast(panel, MODELS[model])
-    events = panel.join(forecast)
+
+    return trade_forecast(panel, forecast, prices, threshold, costs, entry_lag, exit_lag)
+
+
+def trade_forecast(panel: pd.DataFrame, forecast: pd.DataFrame, prices: pd.DataFrame, threshold: float = THRESHOLD,
+                   costs: CostModel = CostModel(), entry_lag: int = 1, exit_lag: int = 0) -> pd.DataFrame:
+
+    """
+    Signal and backtest for any forecast with the columns ``estimate`` and ``sigma``.
+    """
+
+    events = panel.join(forecast[["estimate", "sigma"]])
     events = events[events["tradable"] & events["crush"].notna() & events["sigma"].notna()].copy()
     events["signal"] = trading_signal(events["estimate"], events["consensus"], events["sigma"], threshold)
 
