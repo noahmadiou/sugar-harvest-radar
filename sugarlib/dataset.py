@@ -9,6 +9,7 @@ import pandas as pd
 
 from sugarlib.fortnights import fortnight_start
 from sugarlib.models.mills import mill_activity
+from sugarlib.models.power import power_activity
 
 ROOT = Path(__file__).resolve().parents[1]
 PROCESSED = ROOT / "data/processed"
@@ -120,6 +121,17 @@ def load_mill_counts(release_date: pd.Series) -> pd.DataFrame:
     counts["available"] = counts["published"].where(~counts["counted_later"], own_release)
 
     return counts
+
+
+def add_power(table: pd.DataFrame) -> pd.DataFrame:
+
+    """
+    Adds the electricity of the cane mills to the result of ``build_rain_table``. Takes some seconds.
+    """
+
+    power = pd.read_csv(PROCESSED / "mill_power.csv", parse_dates=["day"], index_col="day").asfreq("D")
+
+    return table.join(power_activity(power, table["decision_date"]))
 
 
 def build_rain_table(next_fortnight: pd.Timestamp = None, decision: pd.Timestamp = None,

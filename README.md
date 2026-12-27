@@ -4,6 +4,8 @@
 
 **Rain and mill counts did what radar could not.** They cut the forecast error from 5.0 to 2.2 million tonnes (Mt). Combined with the analysts' number the model is more accurate than the analysts, 1.5 against 1.8 Mt. The trade turns from -21% to +5%, which is still within the range of luck. [See attempts two and three](#second-attempt-add-rain).
 
+**A power meter on the mills is the newest idea.** Mills burn cane waste and sell the electricity, and the grid operator publishes it daily. It can replace the industry's own mill count when that comes late, but adds little on top of it. [See attempt four](#fourth-attempt-a-power-meter-on-the-mills).
+
 **The real test is 2027.** The model is frozen and will log each forecast before the report comes out.
 
 ![The four steps and how each turned out](figures/overview.png)
@@ -86,16 +88,39 @@ The better forecast made 31 trades, 19 of them winners, and 5% in total after co
 
 ![Cumulative return of the three models](figures/equity_mills.png)
 
+## Fourth attempt: a power meter on the mills
+
+Could a better mill count help further? Hardly. If the model knew the exact number of running mills, which nobody does at the time, the combined forecast would only improve from 1.48 to 1.45 Mt. What is missing is **how hard the mills run**.
+
+Mills burn the crushed cane to make electricity. The grid operator ONS publishes the output of single power plants, about a day later. In 2016 to 2019, 11 to 16 metered mills were enough to follow the harvest of a region with about 270:
+
+![Electricity of metered mills and the crush of the region](figures/mill_power.png)
+
+The test on 2020 to 2026 gives a mixed answer:
+
+![Typical error with and without electricity](figures/power_accuracy.png)
+
+* **As a replacement it works.** Without any mill count, electricity lowers the model's error by a fifth, and the combined forecast still beats the analysts, 1.64 against 1.81 Mt.
+* **On top of the counts it adds little.** The combined forecast stays at 1.5 Mt. The trade earns 3% instead of 5%, again within the range of luck.
+
+**The first run failed.** In September 2025, 16 meters vanished from the file on one day, and the model read that as mills closing. With the first set of cleaning rules electricity made the forecast slightly worse, 1.51 against 1.48 Mt. The numbers above use stricter rules written after that.
+
+![Metered mills that report output](figures/power_outage.png)
+
+A second idea was dropped early: finding running mills by their heat in Landsat images. In a pilot with eight mills, sun-warmed fields and roofs drowned out the signal.
+
 ## The real test: 2027
 
 From April 2027 each forecast is written down before the report:
 
 ```bash
-python scripts/7_download_rain.py       # after adding the latest crush and mill counts to data/processed
+# first add the latest crush and mill counts to data/processed
+python scripts/7_download_rain.py
+python scripts/9_download_power.py
 python scripts/8_forecast_next.py 2027-04-15 --decision 2027-04-28 --consensus 17.5
 ```
 
-The model, its settings and the trading rule stay as they are until the season is over. The test is passed if the combined forecast has a smaller typical error than the consensus over the season.
+The model, its settings and the trading rule stay as they are until the season is over. A second forecast that also uses electricity is logged next to it as a challenger, but does not set the position. The test is passed if the combined forecast has a smaller typical error than the consensus over the season.
 
 ## What it would take
 
@@ -134,8 +159,8 @@ The analysis builds on the library of the course [Python for the Financial Econo
 * **Few trades.** 34 trades cannot prove that the signal is worthless, and they do not show that trading the opposite works.
 * **Incomplete consensus.** Survey numbers were found for 77 of about 160 fortnights, some only through search summaries. Restricting the test to the best documented ones gives the same conclusion. See [data/README.md](data/README.md).
 * **Settings.** The 0.5 threshold was not chosen on separate data. All thresholds tried are shown in notebook 4, and all lose.
-* **Used-up test data.** 2020 to 2026 has now been used three times. Only new reports can give a fair test.
-* **Late mill counts.** In 2026 UNICA published its counts late, the one for the end of August on 23 October. Without them the model falls back on the usual course of the season, and 2026 was its worst year.
+* **Used-up test data.** 2020 to 2026 has now been used four times. Only new reports can give a fair test.
+* **Late mill counts.** In 2026 UNICA published its counts late, the one for the end of August on 23 October. Without them the model falls back on the usual course of the season, and 2026 was its worst year. Electricity is the backup, but its history has gaps too, and ONS may revise recent readings.
 * **Prices.** Daily closes of the front contract from Yahoo Finance, not intraday quotes.
 
 This is a study, not investment advice.
@@ -150,6 +175,7 @@ This is a study, not investment advice.
 | [notebooks/4_robustness_and_required_accuracy.ipynb](notebooks/4_robustness_and_required_accuracy.ipynb) | 19 variants, required accuracy, publication dates |
 | [notebooks/5_adding_rain.ipynb](notebooks/5_adding_rain.ipynb) | Second attempt: rain, the blend with the analysts, and the new backtest |
 | [notebooks/6_counting_mills.ipynb](notebooks/6_counting_mills.ipynb) | Third attempt: running mills, checks for luck, and the new backtest |
+| [notebooks/7_power_meter.ipynb](notebooks/7_power_meter.ipynb) | Fourth attempt: electricity of the mills, and what a perfect count would add |
 | `sugarlib/` | Detector, nowcasts and backtest |
 | `scripts/` | Data preparation, in order |
 | `tests/` | Unit tests, including checks that no future data is used |
@@ -160,11 +186,11 @@ This is a study, not investment advice.
 pip install -r requirements.txt
 pip install --no-deps git+https://github.com/staxmetrics/python_for_the_financial_economist
 export PYTHONPATH=.
-python scripts/4_download_prices.py     # needed for notebooks 3 to 6
+python scripts/4_download_prices.py     # needed for notebooks 3 to 7
 python -m pytest
 jupyter notebook
 ```
 
 The course library is installed without its dependencies because it pins old versions.
 
-Notebooks 2 to 6 run from the committed data and the prices. Notebook 1 plots one raw image series, so it also needs scripts 1 and 2. They download the cane maps (540 MB) and read the radar images over the network. Scripts 5 and 6 draw the animations. Script 7 rebuilds the rain series, script 8 logs a live forecast.
+Notebooks 2 to 7 run from the committed data and the prices. Notebook 1 plots one raw image series, so it also needs scripts 1 and 2. They download the cane maps (540 MB) and read the radar images over the network. Scripts 5 and 6 draw the animations. Script 7 rebuilds the rain series, script 9 the electricity (about 600 MB of downloads, nothing is kept). Script 8 logs a live forecast.

@@ -12,6 +12,7 @@
 | `crush_history.csv` | Crush per fortnight 2014 to 2016, with a link for each row | UNICA reports hosted by [NovaCana](https://www.novacana.com) |
 | `rain.csv` | Daily rain over the cane belt and the share of harvest time lost to wet fields | ERA5 (Copernicus Climate Change Service), from the [Open-Meteo archive](https://github.com/open-meteo/open-data) |
 | `mill_counts.csv` | Running mills per fortnight, closures so far and announced changes, with a link for each row | UNICA reports, directly or as quoted by [NovaCana](https://www.novacana.com) |
+| `mill_power.csv` | Average output in MW per day of biomass plants in the Centre-South, and thermal totals per state (`PQU`) | [ONS open data](https://dados.ons.org.br), hourly generation per plant |
 | `consensus.csv` | Analyst consensus per fortnight, with a link for each row | Mostly S&P Global (Platts) surveys, as reported by S&P, NovaCana, Forbes Brasil and other media |
 
 The radar images are Copernicus Sentinel-1 data, processed by Catalyst and hosted on the [Microsoft Planetary Computer](https://planetarycomputer.microsoft.com/dataset/sentinel-1-rtc). Prices come from Yahoo Finance (`SB=F`) and are not redistributed here.
@@ -42,3 +43,11 @@ The surveys have no free archive. The table was collected by hand and by search 
 * `closed_so_far` counts the mills that have ended their season. `expected_openings`, `expected_closures` and `expected_operating` are UNICA's announcements for the next fortnight.
 * `published` is the date of the source. `counted_later` marks five counts before 2020 that were only found in a report one year later and may be slightly revised.
 * The table is incomplete, mostly in mid-season, when almost all mills run anyway.
+
+## mill_power.csv
+
+* Columns are licence numbers (CEG) of single plants, `CONJ.` for groups of plants, and `PQU` for the total of small thermal plants in a state. Plants that burn wood and one pulp mill are left out.
+* The table is the raw reading. `sugarlib/models/power.py` removes contract values, stuck readings and plants that left the file.
+* The state totals start in March 2021. Until April 2026 they move in weekly steps, so they look like running estimates of the operator rather than meter readings.
+* 16 meters are missing from 16 September 2025 until late 2026, and the state totals stand still from March to early May 2026.
+* ONS rewrites recent files. The values here are those of the download, not necessarily the first published ones.

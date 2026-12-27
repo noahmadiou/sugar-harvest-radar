@@ -17,6 +17,7 @@ CARRY, CARRY_SEASON = 0.5, 0.15   # share of the water left after a day, higher 
 HALF_LOSS_MM = 5.0                # water at which half of the day is lost
 NUM_SPLINES, SMOOTHNESS = 8, 0.01
 HALF_LIFE_DAYS = 1460.0
+POWER_SHRINKAGE, MIN_POWER_FORTNIGHTS = 0.001, 20
 PRIOR_WEIGHT, PRIOR_REPORTS, PRIOR_GAP_MT = 0.25, 10, 3.0
 
 
@@ -66,7 +67,28 @@ def previous_misses(residual: np.ndarray, years: np.ndarray, i: int) -> list:
             for k in (1, 2)]
 
 
-def rain_nowcast(table: pd.DataFrame, use_radar: bool = True, use_mills: bool = False,
+def fill_gaps(x: np.ndarray, power: np.ndarray, known: np.ndarray, probs: np.ndarray,
+              penalty: np.ndarray) -> np.ndarray:
+
+    """
+    Replaces missing power by the value the other variables imply, so a gap leaves the forecast unchanged.
+    """
+
+    filled = power.copy()
+    for column in range(power.shape[1]):
+        seen = np.isfinite(power[known, column])
+        if seen.sum() < MIN_POWER_FORTNIGHTS:
+            filled[:, column] = 0.0
+            continue
+        a, w = x[known[seen]], probs[seen]
+        beta = np.linalg.solve(a.T @ (a * w[:, None]) + penalty * w.sum(), a.T @ (w * power[known[seen], column]))
+        missing = ~np.isfinite(power[:, column])
+        filled[missing, column] = x[missing] @ beta
+
+    return filled
+
+
+def rain_nowcast(table: pd.DataFrame, use_radar: bool = True, use_mills: bool = False, use_power: bool = False,
                  first_year: int = 2016) -> pd.DataFrame:
 
     """
@@ -81,6 +103,8 @@ def rain_nowcast(table: pd.DataFrame, use_radar: bool = True, use_mills: bool = 
         Adds the radar cut share as a regressor.
     use_mills:
         Adds the expected share of running mills, column ``mills``.
+    use_power:
+        Adds the electricity of the mills, columns ``power_mills`` and ``power_states``.
     first_year:
         First season to forecast.
 
@@ -100,8 +124,11 @@ def rain_nowcast(table: pd.DataFrame, use_radar: bool = True, use_mills: bool = 
         seen = table["cut_share"].notna().to_numpy()
         x = np.column_stack([x, 10 * table["cut_share"].fillna(0.0), seen])
 
+    base = x.shape[1]
+    power = table[["power_mills", "power_states"]].to_numpy(dtype=float) if use_power else np.empty((len(ends), 0))
     bend = np.diff(np.eye(NUM_SPLINES), 2, axis=0)
-    penalty = 1e-6 * np.eye(x.shape[1])
+    penalty = 1e-6 * np.eye(base + power.shape[1])
+    penalty[base:, base:] += POWER_SHRINKAGE * np.eye(power.shape[1])
     penalty[:NUM_SPLINES, :NUM_SPLINES] += SMOOTHNESS * bend.T @ bend
     out = pd.DataFrame(index=ends, columns=["estimate", "sigma"], dtype=float)
 
@@ -111,7 +138,8 @@ def rain_nowcast(table: pd.DataFrame, use_radar: bool = True, use_mills: bool = 
         known = np.flatnonzero(public)
         age = (release.iloc[known] - decision).dt.days.to_numpy(dtype=float)
         probs = calculate_exponential_decay_probabilities(0.0, age, HALF_LIFE_DAYS)
-        a = x[known]
+        z = np.column_stack([x, fill_gaps(x, power, known, probs, penalty[:base, :base])])
+        a = z[known]
         beta = np.linalg.solve(a.T @ (a * probs[:, None]) + penalty, a.T @ (probs * rate[known]))
 
         residual = np.full(len(ends), np.nan)
@@ -120,7 +148,7 @@ def rain_nowcast(table: pd.DataFrame, use_radar: bool = True, use_mills: bool = 
         use = lags[:, 0] != 0
         g, w = lags[use], probs[use]
         persistence = np.linalg.solve(g.T @ (g * w[:, None]) + 1e-3 * np.eye(2), g.T @ (w * residual[known][use]))
-        out.iloc[i, 0] = (x[i] @ beta + np.dot(previous_misses(residual, years, i), persistence)) * num_days[i]
+        out.iloc[i, 0] = (z[i] @ beta + np.dot(previous_misses(residual, years, i), persistence)) * num_days[i]
 
         past = known[years[known] >= 2017]
         if len(past) >= 8:

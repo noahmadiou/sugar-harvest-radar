@@ -4,10 +4,11 @@ import pytest
 
 from sugarlib.backtest.engine import CostModel, event_window, run_backtest, trading_signal
 from sugarlib.backtest.metrics import bootstrap_mean, deflated_sharpe_ratio, permutation_p_value, summarise_trades
-from sugarlib.dataset import build_rain_table, load_mill_counts
+from sugarlib.dataset import PROCESSED, build_rain_table, load_mill_counts
 from sugarlib.fortnights import fortnight_end, fortnight_ends, fortnight_start, harvest_season
 from sugarlib.models.mills import expected_mills, mill_activity, running_mills
 from sugarlib.models.nowcast import walk_forward_nowcast
+from sugarlib.models.power import activity, power_activity, remove_faults
 from sugarlib.models.rain import blend_with_consensus, lost_share, rain_nowcast
 from sugarlib.radar.harvest import detect_cuts, fortnight_cut_share, remove_scene_shocks
 
@@ -208,3 +209,48 @@ def test_forecast_of_unpublished_fortnight_matches_backtest():
     assert np.isnan(live["crush"].iloc[-1])
     forecasts = [rain_nowcast(t, use_radar=False, use_mills=True, first_year=2024).loc[day] for t in (table, live)]
     assert forecasts[0]["estimate"] == pytest.approx(forecasts[1]["estimate"])
+
+
+def seasonal_meter(days, busy):
+    level = np.where((days.month >= 4) & (days.month <= 11), busy, 0.0)
+    return pd.Series(level + np.random.default_rng(3).uniform(0, 1, len(days)).round(2), index=days)
+
+
+def test_faulty_meters_are_blanked():
+    days = pd.date_range("2018-01-01", "2020-12-31")
+    power = pd.DataFrame({"stuck": seasonal_meter(days, 200), "gone": seasonal_meter(days, 200),
+                          "closed": seasonal_meter(days, 200)})
+    power.loc["2020-07-01":, "stuck"] = 200.0
+    power.loc["2020-07-01":, "gone"] = 0.0
+    power.loc["2020-11-01":, "closed"] = 0.0
+    valid = remove_faults(power)
+    assert valid.loc["2020-08-15":, ["stuck", "gone"]].isna().all().all()
+    assert valid.loc["2020-07-05", "gone"] == 0.0            # not noticed yet, so no look-ahead
+    assert (valid.loc["2020-11-05":, "closed"] == 0).all()   # a real end of the season
+
+
+def test_activity_of_half_running_mills():
+    days = pd.date_range("2018-01-01", "2020-12-31")
+    meter = seasonal_meter(days, 200)
+    meter["2020-07-01":"2020-07-15"] = 100.0
+    value = activity({"a": meter}, pd.Timestamp("2020-07-15"), pd.Timestamp("2020-07-27"))
+    assert value == pytest.approx(0.5, abs=0.01)
+    contract = pd.Series(200.0, index=days)
+    assert np.isnan(activity({"a": contract}, pd.Timestamp("2020-07-15"), pd.Timestamp("2020-07-27")))
+
+
+def test_power_ignores_readings_after_the_decision():
+    power = pd.read_csv(PROCESSED / "mill_power.csv", parse_dates=["day"], index_col="day").asfreq("D")
+    dates = build_rain_table()["decision_date"]["2023-05-15":"2023-05-31"]
+    changed = power.copy()
+    changed.loc[dates.iloc[0] - pd.Timedelta(days=1):] *= 0.3
+    before, after = power_activity(power, dates), power_activity(changed, dates)
+    assert np.allclose(before.iloc[0], after.iloc[0]) and not np.allclose(before.iloc[1], after.iloc[1])
+
+
+def test_missing_power_leaves_forecast_unchanged():
+    table = build_rain_table()
+    table["power_mills"], table["power_states"] = np.nan, np.nan
+    kwargs = dict(use_radar=False, use_mills=True, first_year=2025)
+    plain, power = rain_nowcast(table, **kwargs), rain_nowcast(table, use_power=True, **kwargs)
+    assert np.allclose(plain["estimate"].dropna(), power["estimate"].dropna())

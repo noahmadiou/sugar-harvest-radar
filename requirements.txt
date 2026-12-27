@@ -10,4 +10,5 @@ jupyter
 pytest
 pillow
 omfiles
+pyarrow
 s3fs
