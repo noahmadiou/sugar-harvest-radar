@@ -51,3 +51,17 @@ method. A claim passes below 5%.
 Seasons 2004/05 to 2014/15, every forecast made with earlier data only. Typical error (root mean squared log
 error): official 5.85%, model 4.85%, combined 5.04%. The combined forecast was better in 10 of 11 seasons.
 São Paulo three months ahead: 43% lower squared error than "no change".
+
+## Addendum: a second test on data never looked at
+
+Written after the first test, which failed (see the README), and before this one was run.
+
+The Consecana council of Alagoas and Sergipe publishes its own monthly cane price since September 1999. It was not
+used anywhere before. The model stays exactly as frozen above.
+
+- **Claim 4.** Alagoas and Sergipe, monthly price three months ahead, forecasts from January 2004 on. The model
+  beats "no change" at 5% in the same Diebold-Mariano test.
+- Also reported: 1, 2 and 6 months ahead, the results before and after April 2015, and Pernambuco (since 2015) and
+  Paraíba (since 2018) after their first 36 months.
+
+These states share the sugar market with the first two, so this is a check on new prices, not on new years.
