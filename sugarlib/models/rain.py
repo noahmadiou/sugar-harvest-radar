@@ -1,8 +1,9 @@
 """
-Rain and radar nowcast of the crush, and its combination with the analyst consensus.
+Nowcast of the crush from rain, running mills and radar, and its combination with the analyst consensus.
 
 Mills stop when the fields are too wet for the harvesters, so rain explains most of the change from one
-fortnight to the next. All settings were chosen on 2016 to 2019 only.
+fortnight to the next. How many of them are open matters at the start and the end of the season.
+All settings were chosen on 2016 to 2019 only.
 """
 
 import numpy as np
@@ -65,7 +66,8 @@ def previous_misses(residual: np.ndarray, years: np.ndarray, i: int) -> list:
             for k in (1, 2)]
 
 
-def rain_nowcast(table: pd.DataFrame, use_radar: bool = True, first_year: int = 2016) -> pd.DataFrame:
+def rain_nowcast(table: pd.DataFrame, use_radar: bool = True, use_mills: bool = False,
+                 first_year: int = 2016) -> pd.DataFrame:
 
     """
     Walk-forward nowcast from the season, lost days, radar and the last published misses.
@@ -77,6 +79,8 @@ def rain_nowcast(table: pd.DataFrame, use_radar: bool = True, first_year: int = 
         ``cut_share`` (radar), ``release_date`` and ``decision_date``.
     use_radar:
         Adds the radar cut share as a regressor.
+    use_mills:
+        Adds the expected share of running mills, column ``mills``.
     first_year:
         First season to forecast.
 
@@ -90,6 +94,8 @@ def rain_nowcast(table: pd.DataFrame, use_radar: bool = True, first_year: int = 
     num_days = np.array([(e - fortnight_start(e)).days + 1.0 for e in ends])
     rate, release = table["crush"].to_numpy() / num_days, table["release_date"]
     x = np.column_stack([season_curve(ends), table["lost"]])
+    if use_mills:
+        x = np.column_stack([x, table["mills"]])
     if use_radar:
         seen = table["cut_share"].notna().to_numpy()
         x = np.column_stack([x, 10 * table["cut_share"].fillna(0.0), seen])

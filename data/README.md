@@ -11,6 +11,7 @@
 | `unica.csv` | Published crush per fortnight, with a link for each row | UNICA and Ministry of Agriculture figures, mostly as reported by [NovaCana](https://www.novacana.com) and [Forbes Brasil](https://forbes.com.br) |
 | `crush_history.csv` | Crush per fortnight 2014 to 2016, with a link for each row | UNICA reports hosted by [NovaCana](https://www.novacana.com) |
 | `rain.csv` | Daily rain over the cane belt and the share of harvest time lost to wet fields | ERA5 (Copernicus Climate Change Service), from the [Open-Meteo archive](https://github.com/open-meteo/open-data) |
+| `mill_counts.csv` | Running mills per fortnight, closures so far and announced changes, with a link for each row | UNICA reports, directly or as quoted by [NovaCana](https://www.novacana.com) |
 | `consensus.csv` | Analyst consensus per fortnight, with a link for each row | Mostly S&P Global (Platts) surveys, as reported by S&P, NovaCana, Forbes Brasil and other media |
 
 The radar images are Copernicus Sentinel-1 data, processed by Catalyst and hosted on the [Microsoft Planetary Computer](https://planetarycomputer.microsoft.com/dataset/sentinel-1-rtc). Prices come from Yahoo Finance (`SB=F`) and are not redistributed here.
@@ -34,3 +35,10 @@ The surveys have no free archive. The table was collected by hand and by search 
 
 * ERA5 rainfall is a weather model's reconstruction, not gauge data. It is published about five days late, and every trade is decided at least seven days after the fortnight ends. The archive holds the final version, which can differ slightly from the first one.
 * The 2014 to 2016 figures are revised ones, and their publication date is assumed to be 12 days after the fortnight. They only train the model.
+
+## mill_counts.csv
+
+* `operating` is the number of mills running at the end of the fortnight, including corn ethanol plants. Since late 2023 UNICA reports the mills that ran *during* a fortnight in October and November, so the closures of that fortnight are subtracted.
+* `closed_so_far` counts the mills that have ended their season. `expected_openings`, `expected_closures` and `expected_operating` are UNICA's announcements for the next fortnight.
+* `published` is the date of the source. `counted_later` marks five counts before 2020 that were only found in a report one year later and may be slightly revised.
+* The table is incomplete, mostly in mid-season, when almost all mills run anyway.

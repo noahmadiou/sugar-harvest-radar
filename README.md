@@ -2,7 +2,9 @@
 
 **The idea did not make money.** From 2020 to 2026 it made 34 trades and lost 21% after costs. None of the 19 variants tested was profitable.
 
-**Adding rain helped, but not enough.** It cut the forecast error by a third and the loss to 5%. The analysts are still more accurate. [See the second attempt](#second-attempt-add-rain).
+**Rain and mill counts did what radar could not.** They cut the forecast error from 5.0 to 2.2 million tonnes (Mt). Combined with the analysts' number the model is more accurate than the analysts, 1.5 against 1.8 Mt. The trade turns from -21% to +5%, which is still within the range of luck. [See attempts two and three](#second-attempt-add-rain).
+
+**The real test is 2027.** The model is frozen and will log each forecast before the report comes out.
 
 ![The four steps and how each turned out](figures/overview.png)
 
@@ -52,7 +54,7 @@ Mills stop when the fields are too wet for the harvesters. Daily rainfall over t
 
 The new model was designed on data up to 2019 and then tested once on 2020 to 2026. Its typical error is 3.4 Mt instead of 5.0. **The gain comes from rain: without the radar the model is just as good.**
 
-![Typical error of each forecast](figures/accuracy_progress.png)
+![Typical error of each forecast](figures/accuracy_rain.png)
 
 The model alone does not beat the analysts. Moving their number a little towards the model does, with 1.7 against 1.8 Mt, but there is about a 19% chance that this is luck.
 
@@ -61,6 +63,39 @@ The model alone does not beat the analysts. Moving their number a little towards
 Trading the new estimate with the same rule gives 36 trades, half of them winners, and a loss of 5% after costs. It is usually on the right side of the analysts, but the price reaction is too small and noisy to profit from it.
 
 ![Cumulative return of both models](figures/equity_rain.png)
+
+## Third attempt: count the running mills
+
+Four fifths of the remaining error came from the start and the end of the season, when mills open and close. UNICA's reports count the running mills and often announce how many will start or stop next. 151 of these counts since 2014 were collected, each with its source.
+
+![Mills running through each season since 2014](figures/mills_running.png)
+
+The model uses only counts that were public before each forecast. Radar was dropped, because every version was more accurate without it on 2016 to 2019.
+
+![Typical error of each forecast](figures/accuracy_progress.png)
+
+The gain is largest where it was needed:
+
+![Typical error by part of the season](figures/error_by_season_part.png)
+
+There is about a 1 to 2% chance that the combined forecast is no better than the analysts. It was better in five of seven seasons and worse in 2023 and 2026.
+
+**This is not a clean test.** The model was designed on 2016 to 2019, but the idea of counting mills came from looking at the errors of 2020 to 2026.
+
+The better forecast made 31 trades, 19 of them winners, and 5% in total after costs. The average trade earned 0.19%, with a 95% interval from -0.63% to +1.00%.
+
+![Cumulative return of the three models](figures/equity_mills.png)
+
+## The real test: 2027
+
+From April 2027 each forecast is written down before the report:
+
+```bash
+python scripts/7_download_rain.py       # after adding the latest crush and mill counts to data/processed
+python scripts/8_forecast_next.py 2027-04-15 --decision 2027-04-28 --consensus 17.5
+```
+
+The model, its settings and the trading rule stay as they are until the season is over. The test is passed if the combined forecast has a smaller typical error than the consensus over the season.
 
 ## What it would take
 
@@ -99,7 +134,8 @@ The analysis builds on the library of the course [Python for the Financial Econo
 * **Few trades.** 34 trades cannot prove that the signal is worthless, and they do not show that trading the opposite works.
 * **Incomplete consensus.** Survey numbers were found for 77 of about 160 fortnights, some only through search summaries. Restricting the test to the best documented ones gives the same conclusion. See [data/README.md](data/README.md).
 * **Settings.** The 0.5 threshold was not chosen on separate data. All thresholds tried are shown in notebook 4, and all lose.
-* **Used-up test data.** The rain model has now been judged on 2020 to 2026. Any further change needs new reports for a fair test.
+* **Used-up test data.** 2020 to 2026 has now been used three times. Only new reports can give a fair test.
+* **Late mill counts.** In 2026 UNICA published its counts late, the one for the end of August on 23 October. Without them the model falls back on the usual course of the season, and 2026 was its worst year.
 * **Prices.** Daily closes of the front contract from Yahoo Finance, not intraday quotes.
 
 This is a study, not investment advice.
@@ -113,6 +149,7 @@ This is a study, not investment advice.
 | [notebooks/3_backtest.ipynb](notebooks/3_backtest.ipynb) | Event study, backtest and tests for luck |
 | [notebooks/4_robustness_and_required_accuracy.ipynb](notebooks/4_robustness_and_required_accuracy.ipynb) | 19 variants, required accuracy, publication dates |
 | [notebooks/5_adding_rain.ipynb](notebooks/5_adding_rain.ipynb) | Second attempt: rain, the blend with the analysts, and the new backtest |
+| [notebooks/6_counting_mills.ipynb](notebooks/6_counting_mills.ipynb) | Third attempt: running mills, checks for luck, and the new backtest |
 | `sugarlib/` | Detector, nowcasts and backtest |
 | `scripts/` | Data preparation, in order |
 | `tests/` | Unit tests, including checks that no future data is used |
@@ -123,11 +160,11 @@ This is a study, not investment advice.
 pip install -r requirements.txt
 pip install --no-deps git+https://github.com/staxmetrics/python_for_the_financial_economist
 export PYTHONPATH=.
-python scripts/4_download_prices.py     # needed for notebooks 3 to 5
+python scripts/4_download_prices.py     # needed for notebooks 3 to 6
 python -m pytest
 jupyter notebook
 ```
 
 The course library is installed without its dependencies because it pins old versions.
 
-Notebooks 2 to 5 run from the committed data and the prices. Notebook 1 plots one raw image series, so it also needs scripts 1 and 2. They download the cane maps (540 MB) and read the radar images over the network. Scripts 5 and 6 draw the animations. Script 7 rebuilds the rain series.
+Notebooks 2 to 6 run from the committed data and the prices. Notebook 1 plots one raw image series, so it also needs scripts 1 and 2. They download the cane maps (540 MB) and read the radar images over the network. Scripts 5 and 6 draw the animations. Script 7 rebuilds the rain series, script 8 logs a live forecast.

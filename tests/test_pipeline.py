@@ -4,8 +4,9 @@ import pytest
 
 from sugarlib.backtest.engine import CostModel, event_window, run_backtest, trading_signal
 from sugarlib.backtest.metrics import bootstrap_mean, deflated_sharpe_ratio, permutation_p_value, summarise_trades
-from sugarlib.dataset import build_rain_table
+from sugarlib.dataset import build_rain_table, load_mill_counts
 from sugarlib.fortnights import fortnight_end, fortnight_ends, fortnight_start, harvest_season
+from sugarlib.models.mills import expected_mills, mill_activity, running_mills
 from sugarlib.models.nowcast import walk_forward_nowcast
 from sugarlib.models.rain import blend_with_consensus, lost_share, rain_nowcast
 from sugarlib.radar.harvest import detect_cuts, fortnight_cut_share, remove_scene_shocks
@@ -170,3 +171,40 @@ def test_rain_nowcast_ignores_unpublished_figures():
 def test_rain_was_known_before_every_decision():
     table = build_rain_table()
     assert ((table["decision_date"] - table.index).dt.days >= 7).all()
+
+
+def mill_table(values):
+    index = pd.to_datetime([v[0] for v in values])
+    columns = ["operating", "closed_so_far", "expected_openings", "expected_closures", "expected_operating"]
+    counts = pd.DataFrame([v[1:] for v in values], index=index, columns=columns, dtype=float)
+    counts["available"] = index + pd.Timedelta(days=12)
+    return counts
+
+
+def test_mill_counts_from_closures_and_announcements():
+    nan = np.nan
+    counts = mill_table([("2019-04-15", 100, nan, nan, nan, nan), ("2019-04-30", 200, nan, nan, nan, nan),
+                         ("2020-04-15", 50, nan, 100, nan, nan), ("2020-09-30", 260, nan, nan, nan, nan),
+                         ("2020-10-15", nan, 60, nan, nan, nan)])
+    assert running_mills(counts)["2020-10-15"] == 200
+    start, end = expected_mills(counts, pd.Timestamp("2020-04-30"), pd.Timestamp("2020-05-10"))
+    assert start == 50 and end == pytest.approx((50 + 0.85 * 100 + 50 + 100) / 2)
+
+
+def test_mill_model_ignores_later_reports():
+    table = build_rain_table()
+    counts, day = load_mill_counts(table["release_date"]), pd.Timestamp("2022-05-15")
+    later = counts["available"] >= table.loc[day, "decision_date"]
+    changed = counts.copy()
+    changed.loc[later, ["operating", "closed_so_far", "expected_openings", "expected_closures"]] *= 0.3
+    before, after = mill_activity(counts, table), mill_activity(changed, table)
+    assert np.allclose(before[:day], after[:day]) and not np.allclose(before, after)
+
+
+def test_forecast_of_unpublished_fortnight_matches_backtest():
+    table, day = build_rain_table(), pd.Timestamp("2026-04-30")
+    row = table.loc[day]
+    live = build_rain_table(day, row["decision_date"], row["consensus"])
+    assert np.isnan(live["crush"].iloc[-1])
+    forecasts = [rain_nowcast(t, use_radar=False, use_mills=True, first_year=2024).loc[day] for t in (table, live)]
+    assert forecasts[0]["estimate"] == pytest.approx(forecasts[1]["estimate"])

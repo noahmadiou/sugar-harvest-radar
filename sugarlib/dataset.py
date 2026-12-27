@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from sugarlib.fortnights import fortnight_start
+from sugarlib.models.mills import mill_activity
 
 ROOT = Path(__file__).resolve().parents[1]
 PROCESSED = ROOT / "data/processed"
@@ -104,10 +105,30 @@ def build_panel(drop_db: float = 2.0, correction: str = "land") -> pd.DataFrame:
     return panel
 
 
-def build_rain_table() -> pd.DataFrame:
+def load_mill_counts(release_date: pd.Series) -> pd.DataFrame:
+
+    """
+    Mill counts per fortnight with the day each row became public.
+
+    Five counts before 2020 were only found in a report one year later. The original report had them too,
+    so they are dated with the release of their own fortnight.
+    """
+
+    counts = pd.read_csv(PROCESSED / "mill_counts.csv", parse_dates=["fortnight_end", "published"],
+                         index_col="fortnight_end")
+    own_release = release_date.reindex(counts.index).fillna(counts["published"])
+    counts["available"] = counts["published"].where(~counts["counted_later"], own_release)
+
+    return counts
+
+
+def build_rain_table(next_fortnight: pd.Timestamp = None, decision: pd.Timestamp = None,
+                     consensus: float = np.nan) -> pd.DataFrame:
 
     """
     Input of ``rain_nowcast``: one row per fortnight with a published figure since 2014.
+
+    ``next_fortnight``, ``decision`` and ``consensus`` add a row for a figure that is not published yet.
 
     ERA5 is published with a delay of five days. Every decision date is at least seven days after the end
     of the fortnight, so the rain was known.
@@ -124,10 +145,16 @@ def build_rain_table() -> pd.DataFrame:
     table["release_date"] = unica["release_date"].reindex(table.index).fillna(assumed)
     event = unica["event_date"].reindex(table.index).fillna(table["release_date"])
     table["decision_date"] = event - pd.offsets.BDay(1)
+    if next_fortnight is not None:
+        table = table[table.index < next_fortnight]
+        table.loc[next_fortnight, "decision_date"] = decision
     table["lost"] = [rain.loc[fortnight_start(e):e, "lost_share"].mean() for e in table.index]
     panel = build_panel()
     for column in ("cut_share", "consensus", "quality", "tradable"):
         table[column] = panel[column].reindex(table.index)
+    if next_fortnight is not None:
+        table.loc[next_fortnight, "consensus"] = consensus
+    table["mills"] = mill_activity(load_mill_counts(table["release_date"]), table)
 
     return table
 
