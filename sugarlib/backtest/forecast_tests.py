@@ -28,12 +28,16 @@ def season_losses(table: pd.DataFrame, columns) -> pd.DataFrame:
 def sign_flip_p_value(gain: np.ndarray) -> float:
 
     """
-    Exact one-sided p-value of a positive mean gain. Under the null each season's gain could as well have had
-    the opposite sign, so the observed mean is compared with all 2^n sign patterns.
+    One-sided p-value of a positive mean gain. Under the null each season's gain could as well have had
+    the opposite sign, so the observed mean is compared with all 2^n sign patterns, or with 100,000 random
+    ones above 15 seasons.
     """
 
     gain = np.asarray(gain)
-    signs = np.array(list(product([1, -1], repeat=len(gain))))
+    if len(gain) <= 15:
+        signs = np.array(list(product([1, -1], repeat=len(gain))))
+    else:
+        signs = np.random.default_rng(0).choice([1, -1], size=(100_000, len(gain)))
 
     return float((signs @ gain >= gain.sum() - 1e-12).mean())
 

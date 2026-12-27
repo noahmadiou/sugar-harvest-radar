@@ -6,6 +6,8 @@
 
 **A power meter on the mills is the newest idea.** Mills burn cane waste and sell the electricity, and the grid operator publishes it daily. It can replace the industry's own mill count when that comes late, but adds little on top of it. [See attempt four](#fourth-attempt-a-power-meter-on-the-mills).
 
+**The price of cane itself is the latest target.** A model that beat the official forecast in 10 of 11 seasons was frozen and then tested on 11 new ones. The lead was gone. What did hold up is that the official forecast is about 2% too low on average. [See attempt five](#fifth-attempt-forecast-the-price-of-cane).
+
 **The real test is 2027.** The model is frozen and will log each forecast before the report comes out.
 
 ![The four steps and how each turned out](figures/overview.png)
@@ -109,6 +111,35 @@ The test on 2020 to 2026 gives a mixed answer:
 
 A second idea was dropped early: finding running mills by their heat in Landsat images. In a pilot with eight mills, sun-warmed fields and roofs drowned out the signal.
 
+## Fifth attempt: forecast the price of cane
+
+Growers are paid by the kilogram of sugar in their cane, at a price that councils of growers and mills set every month. It follows the sugar market with a delay of a month or two, so part of its next move should be known in advance.
+
+![Cane price in São Paulo and New York sugar in reais](figures/cane_follows_sugar.png)
+
+There is an official estimate to beat. Since 2000 the council of Paraná has published a dated forecast of the season's average price every month. The model was chosen on the seasons 2004 to 2014. Then the model, the claims and the pass mark were [written down and committed](docs/cane_price_protocol.md) before the seasons 2015 to 2025 were scored.
+
+![Typical error of the official forecast, the model and both combined](figures/cane_price_test.png)
+
+**The model failed the test.** On the design seasons, model and official forecast combined beat the official one in 10 of 11 seasons. On the new seasons they are level. Without the locked seasons this would have looked like a success.
+
+The same model also forecasts monthly prices. Three months ahead in São Paulo it had 20% less squared error than "no change" on the new years and the right direction in 73% of the months, but this is not statistically certain (p = 0.16). A second test used three states not looked at before. It passed narrowly in Alagoas and Sergipe (p = 0.049), though nearly all of the gain there comes from before 2015.
+
+![Gain over no change by state, before and after 2015](figures/cane_price_states.png)
+
+**The most stable finding is a bias in the official forecast.** On average the season ended 2.3% above it (p = 0.006), by the same amount in both halves of the data.
+
+![Average miss of the official forecast per season](figures/cane_price_official_bias.png)
+
+Version 2 removes this bias and then adds the model. From 2004 to 2025 its typical error is 4.7% against 5.4% for the official forecast. **That is hindsight, not proof**, because it was one of seven variants compared after the test. Only new seasons can test it, which takes [at least five](docs/cane_price_protocol.md#version-2-the-next-test). Its forecasts are logged from now on:
+
+| Season 2026/27, data until 29 October 2026 | R$ per kg of ATR |
+|---|---|
+| Official forecast | 0.916 |
+| Version 2 | 0.935 (80% range 0.909 to 0.950) |
+
+It is no signal for sugar futures. The market moves first and cane follows.
+
 ## The real test: 2027
 
 From April 2027 each forecast is written down before the report:
@@ -121,6 +152,12 @@ python scripts/8_forecast_next.py 2027-04-15 --decision 2027-04-28 --consensus 1
 ```
 
 The model, its settings and the trading rule stay as they are until the season is over. A second forecast that also uses electricity is logged next to it as a challenger, but does not set the position. The test is passed if the combined forecast has a smaller typical error than the consensus over the season.
+
+The cane price is logged every month once the council of Paraná has published, and scored when the season closes at the end of March:
+
+```bash
+python scripts/13_forecast_cane_price.py --published 2026-11-26
+```
 
 ## What it would take
 
@@ -151,6 +188,7 @@ The analysis builds on the library of the course [Python for the Financial Econo
 | Risk metrics | Value at risk, expected shortfall, drawdown |
 | Evaluation and attribution | Splitting the loss into right calls, wrong calls and costs |
 | Estimation uncertainty | Bootstrap and permutation tests, deflated Sharpe ratio |
+| Exponential decay probabilities | Error bands of the cane price forecasts |
 
 </details>
 
@@ -161,6 +199,7 @@ The analysis builds on the library of the course [Python for the Financial Econo
 * **Settings.** The 0.5 threshold was not chosen on separate data. All thresholds tried are shown in notebook 4, and all lose.
 * **Used-up test data.** 2020 to 2026 has now been used four times. Only new reports can give a fair test.
 * **Late mill counts.** In 2026 UNICA published its counts late, the one for the end of August on 23 October. Without them the model falls back on the usual course of the season, and 2026 was its worst year. Electricity is the backup, but its history has gaps too, and ONS may revise recent readings.
+* **Cane price.** Eleven test seasons are few, so only a large gain could have been proven. The São Paulo council stopped publishing its monthly price freely after May 2026.
 * **Prices.** Daily closes of the front contract from Yahoo Finance, not intraday quotes.
 
 This is a study, not investment advice.
@@ -176,6 +215,8 @@ This is a study, not investment advice.
 | [notebooks/5_adding_rain.ipynb](notebooks/5_adding_rain.ipynb) | Second attempt: rain, the blend with the analysts, and the new backtest |
 | [notebooks/6_counting_mills.ipynb](notebooks/6_counting_mills.ipynb) | Third attempt: running mills, checks for luck, and the new backtest |
 | [notebooks/7_power_meter.ipynb](notebooks/7_power_meter.ipynb) | Fourth attempt: electricity of the mills, and what a perfect count would add |
+| [notebooks/8_cane_price.ipynb](notebooks/8_cane_price.ipynb) | Fifth attempt: the price of cane, both tests, and version 2 |
+| [docs/cane_price_protocol.md](docs/cane_price_protocol.md) | The rules of the cane price tests, written before they were run |
 | `sugarlib/` | Detector, nowcasts and backtest |
 | `scripts/` | Data preparation, in order |
 | `tests/` | Unit tests, including checks that no future data is used |
@@ -193,4 +234,4 @@ jupyter notebook
 
 The course library is installed without its dependencies because it pins old versions.
 
-Notebooks 2 to 7 run from the committed data and the prices. Notebook 1 plots one raw image series, so it also needs scripts 1 and 2. They download the cane maps (540 MB) and read the radar images over the network. Scripts 5 and 6 draw the animations. Script 7 rebuilds the rain series, script 9 the electricity (about 600 MB of downloads, nothing is kept). Script 8 logs a live forecast.
+Notebooks 2 to 7 run from the committed data and the prices, notebook 8 from the committed data alone. Notebook 1 plots one raw image series, so it also needs scripts 1 and 2. They download the cane maps (540 MB) and read the radar images over the network. Scripts 5 and 6 draw the animations. Script 7 rebuilds the rain series, script 9 the electricity (about 600 MB of downloads, nothing is kept). Script 8 logs a live crush forecast, script 13 a cane price forecast. Scripts 11 and 12 repeat the two cane price tests.

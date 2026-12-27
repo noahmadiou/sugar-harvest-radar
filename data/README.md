@@ -51,3 +51,15 @@ The surveys have no free archive. The table was collected by hand and by search 
 * The state totals start in March 2021. Until April 2026 they move in weekly steps, so they look like running estimates of the operator rather than meter readings.
 * 16 meters are missing from 16 September 2025 until late 2026, and the state totals stand still from March to early May 2026.
 * ONS rewrites recent files. The values here are those of the download, not necessarily the first published ones.
+
+## cane_price_*.csv and cane_products_parana.csv
+
+Prices are in R$ per kilogram of recoverable sugar (ATR), as set by the Consecana councils and republished by [UDOP](https://www.udop.com.br/consecana).
+
+* **Paraná.** `official_forecast` is the council's own forecast of the season's average price. Rows with `opening` are the forecasts before the first cane is sold. `published` is the date of the resolution. Where the document was missing (`date_known` is false) the 27th is assumed.
+* The numbers come from UDOP's summary table and were checked against about 350 single resolutions. In 95% of the rows the forecast can be rebuilt from its own product prices and mix to within R$0.0005.
+* Three errors in the summary table were corrected from the resolutions: the forecast of April 2023, the swapped price and average of September 2023, and the price of December 2025. Nineteen scanned resolutions were read with text recognition.
+* `sugar_brl` is New York raw sugar in reais per kilogram of ATR, the average of the five trading days before publication, or the last five of the month for the other states. `sugar_cents` is the same in cents per pound. Prices are from Yahoo Finance, exchange rates from the Federal Reserve.
+* **São Paulo** ends in May 2026, when the council closed its monthly price to non-subscribers. Growers and mills also agreed on new pricing rules there in April 2026, so later prices may not be comparable.
+* **cane_price_northeast.csv** holds Alagoas and Sergipe, Pernambuco and Paraíba, before deductions where the table shows both. March 2019 is missing in Paraíba. The last four months of 2016 lack their year in the Pernambuco table and were placed by their position.
+* **cane_products_parana.csv** holds what mills were paid for export sugar and hydrous ethanol. It is only used for a look back at the test.

@@ -65,3 +65,29 @@ used anywhere before. The model stays exactly as frozen above.
   Paraíba (since 2018) after their first 36 months.
 
 These states share the sugar market with the first two, so this is a check on new prices, not on new years.
+
+## Results
+
+Added after both tests. Each was run once, with the model as frozen above.
+
+| Claim | Benchmark error | Model error | p-value | Corrected for all four |
+|---|---|---|---|---|
+| 1. Combined beats the official forecast, Paraná | 4.91% | 4.93% | 0.53 | 1.00 |
+| 2. Model alone beats the official forecast, Paraná | 4.91% | 5.71% | 0.86 | 1.00 |
+| 3. São Paulo, three months ahead | 9.78% | 8.77% | 0.16 | 0.48 |
+| 4. Alagoas and Sergipe, three months ahead | 9.99% | 8.89% | 0.049 | 0.19 |
+
+Claims 1 to 3 failed. Claim 4 passed the 5% mark set for it, but not once all four claims are counted together.
+
+## Version 2: the next test
+
+Version 2 raises the official Paraná forecast by its average miss in earlier seasons, faded by the share of cane
+already sold, and combines it with the unchanged model at equal weights. It was picked from seven variants after the
+first test, so its results up to 2025/26 are not evidence.
+
+- `scripts/13_forecast_cane_price.py` logs each forecast before the season closes. The code stays unchanged.
+- **Claim 5.** Version 2 beats the official forecast, by the loss and the sign-flip test of claim 1, on complete
+  seasons from 2027/28 on. The season 2026/27 is reported but not counted, because it was half over when version 2
+  was written.
+- The first moment the test can reach 5% is after five seasons, and only if version 2 wins every one of them. A single
+  good season proves nothing. It is scored once, after 2031/32.

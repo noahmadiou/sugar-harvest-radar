@@ -3,9 +3,13 @@ import pandas as pd
 import pytest
 
 from sugarlib.backtest.engine import CostModel, event_window, run_backtest, trading_signal
+from sugarlib.backtest.forecast_tests import diebold_mariano, error_band, holm, sign_flip_p_value
 from sugarlib.backtest.metrics import bootstrap_mean, deflated_sharpe_ratio, permutation_p_value, summarise_trades
+from sugarlib.dal.cane_price import parse_rows
 from sugarlib.dataset import PROCESSED, build_rain_table, load_mill_counts
 from sugarlib.fortnights import fortnight_end, fortnight_ends, fortnight_start, harvest_season
+from sugarlib.models.cane_price import (add_version_two, latest_average, monthly_forecasts, past_miss,
+                                        season_forecasts)
 from sugarlib.models.mills import expected_mills, mill_activity, running_mills
 from sugarlib.models.nowcast import walk_forward_nowcast
 from sugarlib.models.power import activity, power_activity, remove_faults
@@ -254,3 +258,70 @@ def test_missing_power_leaves_forecast_unchanged():
     kwargs = dict(use_radar=False, use_mills=True, first_year=2025)
     plain, power = rain_nowcast(table, **kwargs), rain_nowcast(table, use_power=True, **kwargs)
     assert np.allclose(plain["estimate"].dropna(), power["estimate"].dropna())
+
+
+def cane_prices():
+    return pd.read_csv(PROCESSED / "cane_price_parana.csv", parse_dates=["month", "published"])
+
+
+def test_cane_price_forecast_ignores_the_future():
+    """Scrambling everything published later must not move earlier forecasts."""
+    table, day = cane_prices(), pd.Timestamp("2016-08-31")
+    before = add_version_two(season_forecasts(table), table)
+    later = table.published > day
+    changed = table.copy()
+    for column in ["price", "season_to_date", "official_forecast", "sugar_brl"]:
+        changed.loc[later, column] *= np.random.default_rng(0).uniform(0.5, 2, later.sum())
+    after = add_version_two(season_forecasts(changed), changed)
+    old = before.published <= day
+    columns = ["model", "combined", "corrected", "version_two"]
+    assert old.sum() > 140
+    np.testing.assert_allclose(before.loc[old, columns], after.loc[old, columns], rtol=1e-9)
+    assert not np.allclose(before.loc[~old, "model"], after.loc[~old, "model"])
+
+
+def test_monthly_cane_forecast_ignores_the_future():
+    data = pd.read_csv(PROCESSED / "cane_price_sao_paulo.csv", parse_dates=["month"], index_col="month")
+    full = monthly_forecasts(data.price, np.log(data.sugar_brl), start="2010-01-01")
+    cut = data[:"2012-06-01"]
+    short = monthly_forecasts(cut.price, np.log(cut.sugar_brl), start="2010-01-01")
+    full = full[full.origin <= "2012-06-01"]
+    np.testing.assert_allclose(full.model, short.model, rtol=1e-9)
+
+
+def test_every_season_has_an_opening_forecast():
+    """Twelve months ahead the seasonal terms are zero, which once dropped these forecasts silently."""
+    forecasts = season_forecasts(cane_prices())
+    assert forecasts[["model", "combined"]].notna().all().all()
+    assert forecasts.groupby("season").opening.sum().eq(1).all()
+
+
+def test_past_miss_uses_only_earlier_seasons():
+    table = cane_prices()
+    changed = table.copy()
+    changed.loc[changed.season >= 2015, "season_to_date"] *= 2
+    assert past_miss(table, 2015) == past_miss(changed, 2015)
+    assert past_miss(table, 2016) < past_miss(changed, 2016)
+
+
+def test_sugar_average_leaves_out_the_day_itself():
+    series = pd.Series([1.0, 2.0, 3.0, 100.0], index=pd.date_range("2024-01-01", periods=4))
+    assert latest_average(series, [pd.Timestamp("2024-01-04")], days=2)[0] == 2.5
+
+
+def test_forecast_comparison_tests():
+    assert sign_flip_p_value([1, 1, 1]) == 1 / 8
+    assert holm({"a": 0.01, "b": 0.04, "c": 0.03}) == pytest.approx({"a": 0.03, "c": 0.06, "b": 0.06})
+    rng = np.random.default_rng(0)
+    base = pd.Series(rng.normal(size=200)**2)
+    assert diebold_mariano(base + 1, base + rng.normal(0, 0.1, 200), 3)[1] < 0.001
+    errors = pd.DataFrame({"target": pd.date_range("2000-01-01", periods=120, freq="MS"), "error": 0.0})
+    errors.loc[119, "error"] = 9.0
+    assert error_band(errors, pd.Timestamp("2009-11-01")) == (0.0, 0.0)
+
+
+def test_reading_the_council_table():
+    rows = parse_rows("Nov 1,0515 1,0985 1,1000 119,95\nDez/25 1,0 1,1 1,2 120,1\nJan 1,3 1,4 1,5 9,9\nFev\nFonte: x"
+                      .replace("Nov 1", "Nov/25 1"))
+    assert rows.month.tolist() == [pd.Timestamp(d) for d in ("2025-11-01", "2025-12-01", "2026-01-01")]
+    assert rows.official_forecast.tolist() == [1.1, 1.2, 1.5]

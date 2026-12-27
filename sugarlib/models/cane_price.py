@@ -133,6 +133,39 @@ def season_forecasts(table: pd.DataFrame, first: int = FIRST_SEASON, last: int =
     return result.join(finals.final, on="season")
 
 
+def past_miss(table: pd.DataFrame, season: int, prior: float = 3.0) -> float:
+
+    """
+    Average miss of the official forecast in all earlier seasons, for a season with no cane sold yet.
+
+    The miss fades with the share already sold. Every season counts once, and `prior` extra seasons
+    without any miss pull the estimate towards zero.
+    """
+
+    past = table[table.season < season].sort_values(["season", "month"], kind="stable")
+    final = past[~past.opening].groupby("season").season_to_date.last()
+    past = past.assign(step=past.groupby("season").cumcount(), count=past.groupby("season").month.transform("size"))
+    past = past[past.step < past["count"] - 1]
+    left = 1 - np.array(SOLD)[past.step]
+    miss = np.log(past.season.map(final) / past.official_forecast)
+    slopes = pd.DataFrame({"xy": miss * left, "xx": left**2}).groupby(past.season).mean()
+
+    return slopes.xy.sum() / (slopes.xx.sum() * (1 + prior / len(slopes)))
+
+
+def add_version_two(forecasts: pd.DataFrame, table: pd.DataFrame) -> pd.DataFrame:
+
+    """
+    Version two: the official forecast without its average past miss, combined with the model at equal weights.
+    It was designed after the test of version one, so only prices published after December 2026 can test it.
+    """
+
+    miss = forecasts.season.map({s: past_miss(table, s) for s in forecasts.season.unique()})
+    corrected = forecasts.official * np.exp(miss * (1 - np.array(SOLD)[forecasts.step]))
+
+    return forecasts.assign(corrected=corrected, version_two=np.sqrt(corrected * forecasts.model))
+
+
 def monthly_forecasts(price: pd.Series, sugar: pd.Series, horizons=(1, 2, 3, 6), start: str = "2004-01-01",
                       market: bool = True) -> pd.DataFrame:
 

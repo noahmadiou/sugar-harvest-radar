@@ -12,3 +12,4 @@ pillow
 omfiles
 pyarrow
 s3fs
+pypdf
